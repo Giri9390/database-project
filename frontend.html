@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Recipes Explorer</title>
+<style>
+  :root{
+    --bg:#0f1724; --card:#0b1220; --muted:#94a3b8; --accent:#06b6d4; --glass: rgba(255,255,255,0.03);
+    --radius:12px; --gap:12px;
+  }
+  body{font-family:Inter,Segoe UI,Roboto,Arial;margin:0;background:linear-gradient(180deg,#071029 0%,#02101a 100%);color:#e6eef6;}
+  .container{max-width:1200px;margin:28px auto;padding:20px;}
+  header{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:18px}
+  h1{font-size:20px;margin:0}
+  .controls{display:flex;gap:8px;align-items:center}
+  input[type="text"], select{background:var(--card);border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:8px;border-radius:8px}
+  button{background:var(--accent);border:none;color:#022c33;padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+  .table-card{background:var(--card);border-radius:var(--radius);padding:12px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+  table{width:100%;border-collapse:collapse;color:#e6eef6}
+  th,td{padding:10px;text-align:left;border-bottom:1px solid rgba(255,255,255,0.03)}
+  th{color:var(--muted);font-size:13px}
+  td.title{max-width:360px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  tr:hover{background:linear-gradient(90deg, rgba(255,255,255,0.02), transparent)}
+  .stars{display:inline-block}
+  .star{color:#ffcf66;margin-right:4px}
+  .pagination{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:12px}
+  .drawer{position:fixed;right:0;top:0;height:100%;width:420px;background:var(--card);box-shadow:-12px 0 36px rgba(2,6,23,0.6);transform:translateX(110%);transition:transform .28s;z-index:60;padding:18px;overflow:auto}
+  .drawer.open{transform:translateX(0)}
+  .drawer h2{margin:0 0 8px 0}
+  .meta{display:flex;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-bottom:12px}
+  .keyval{display:flex;justify-content:space-between;padding:8px 0;border-top:1px dashed rgba(255,255,255,0.02)}
+  .nutri-table{width:100%;border-collapse:collapse;margin-top:8px}
+  .muted{color:var(--muted);font-size:13px}
+  .empty{padding:36px;text-align:center;color:var(--muted)}
+  .filters-row{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .mini{padding:6px 8px;border-radius:8px;background:var(--glass);border:1px solid rgba(255,255,255,0.02);color:var(--muted)}
+  @media (max-width:880px){ .drawer{width:100%} }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Recipes Explorer</h1>
+      <div class="muted">Browse, search and filter recipes — click a row for full details.</div>
+    </div>
+
+    <div class="controls">
+      <select id="perPage" class="mini">
+        <option value="15">15 / page</option>
+        <option value="20">20 / page</option>
+        <option value="30">30 / page</option>
+        <option value="50">50 / page</option>
+      </select>
+      <input id="quickTitle" type="text" placeholder="Search title (press Enter)" />
+      <button id="btnSearch">Search</button>
+      <button id="btnReset" title="Clear">Reset</button>
+    </div>
+  </header>
+
+  <div class="table-card">
+    <div class="filters-row">
+      <input id="fCuisine" type="text" placeholder="Filter cuisine (e.g. Southern)" class="mini" />
+      <input id="fRating" type="text" placeholder="Rating (eg >=4.5)" class="mini" />
+      <input id="fCalories" type="text" placeholder="Calories (eg <=400)" class="mini" />
+      <input id="fTotalTime" type="text" placeholder="Total time (eg <=60)" class="mini" />
+      <button id="applyFilters" class="mini">Apply</button>
+    </div>
+
+    <table id="recipesTable" aria-label="Recipes table">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Cuisine</th>
+          <th>Rating</th>
+          <th>Total Time</th>
+          <th>Serves</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+
+    <div class="pagination">
+      <div class="muted" id="stats"></div>
+      <button id="prevBtn" class="mini">Prev</button>
+      <div id="pageNum" class="mini">1</div>
+      <button id="nextBtn" class="mini">Next</button>
+    </div>
+  </div>
+</div>
+
+<div class="drawer" id="drawer">
+  <button id="closeDrawer" class="mini" style="float:right">Close</button>
+  <h2 id="drawerTitle">Title</h2>
+  <div class="meta" id="drawerMeta"></div>
+
+  <div class="keyval"><div class="muted">Description</div><div id="desc"></div></div>
+
+  <div style="margin-top:8px">
+    <div class="muted">Total Time <button id="toggleTimes" class="mini" style="margin-left:8px">Expand</button></div>
+    <div id="times" style="display:none">
+      <div class="keyval"><div>Prep Time</div><div id="prepTime"></div></div>
+      <div class="keyval"><div>Cook Time</div><div id="cookTime"></div></div>
+      <div class="keyval"><div>Total Time</div><div id="totalTime"></div></div>
+    </div>
+  </div>
+
+  <div style="margin-top:12px">
+    <div class="muted">Nutrition</div>
+    <table class="nutri-table" id="nutriTable">
+      <thead><tr><th>Key</th><th>Value</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+
+const API_BASE = "http://127.0.0.1:8000";
+let page = 1;
+let perPage = parseInt(document.getElementById("perPage").value,10);
+let totalCount = 0;
+
+function safeText(t){ return t == null ? "" : String(t); }
+function starsHtml(r){
+  if (r==null) return '<span class="muted">—</span>';
+  const n = Math.round(r*2)/2;
+  const full = Math.floor(n);
+  const half = (n - full) >= 0.5;
+  let out = '';
+  for(let i=0;i<full;i++) out += '<span class="star">★</span>';
+  if(half) out += '<span class="star">☆</span>';
+  return `<span class="stars" title="${r}">${out}</span>`;
+}
+function showEmpty(message){
+  const tbody = document.getElementById("tableBody");
+  tbody.innerHTML = `<tr><td colspan="5" class="empty">${message}</td></tr>`;
+  document.getElementById("stats").textContent = "";
+}
+
+async function loadRecipes(){
+  perPage = parseInt(document.getElementById("perPage").value,10);
+  const titleQ = encodeURIComponent(document.getElementById("quickTitle").value.trim());
+  const cuisine = document.getElementById("fCuisine").value.trim();
+  const rating = document.getElementById("fRating").value.trim();
+  const calories = document.getElementById("fCalories").value.trim();
+  const totalTime = document.getElementById("fTotalTime").value.trim();
+
+  let url;
+  const hasFilters = titleQ || cuisine || rating || calories || totalTime;
+  if (hasFilters){
+    const params = new URLSearchParams();
+    if (titleQ) params.append("title", decodeURIComponent(titleQ));
+    if (cuisine) params.append("cuisine", cuisine);
+    if (rating) params.append("rating", rating);
+    if (calories) params.append("calories", calories);
+    if (totalTime) params.append("total_time", totalTime);
+    params.append("page", page);
+    params.append("limit", perPage);
+    url = `${API_BASE}/api/recipes/search?${params.toString()}`;
+  } else {
+    url = `${API_BASE}/api/recipes?page=${page}&limit=${perPage}`;
+  }
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("API fetch failed: "+res.status);
+    const j = await res.json();
+
+    const data = hasFilters ? j.data || j.results || j : j.data || [];
+
+    totalCount = j.total ?? j.count ?? (data.length + ((page-1)*perPage));
+    renderTable(data);
+  } catch (err){
+    console.error(err);
+    showEmpty("Error contacting API. Make sure your backend is running at " + API_BASE);
+  }
+}
+
+function renderTable(rows){
+  const tbody = document.getElementById("tableBody");
+  if (!rows || rows.length===0){ showEmpty("No recipes found. Try changing filters."); return; }
+  tbody.innerHTML = "";
+  rows.forEach(r => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td class="title" title="${escapeHtml(safeText(r.title))}">${escapeHtml(safeText(r.title))}</td>
+      <td>${escapeHtml(safeText(r.cuisine))}</td>
+      <td>${starsHtml(r.rating)} <small class="muted">${r.rating ?? ""}</small></td>
+      <td>${escapeHtml(String(r.total_time ?? "—"))} min</td>
+      <td>${escapeHtml(safeText(r.serves) || "—")}</td>
+    `;
+    tr.style.cursor = "pointer";
+    tr.addEventListener("click", ()=> openDrawer(r));
+    tbody.appendChild(tr);
+  });
+  document.getElementById("stats").textContent = `Page ${page} • ${rows.length} results (total ~${totalCount})`;
+  document.getElementById("pageNum").textContent = page;
+}
+function openDrawer(recipe){
+  const d = document.getElementById("drawer");
+  document.getElementById("drawerTitle").textContent = recipe.title || "Untitled";
+  const meta = document.getElementById("drawerMeta");
+  meta.innerHTML = `<div class="muted">${recipe.cuisine || ""}</div><div class="muted">Rating: ${recipe.rating ?? "—"}</div>`;
+
+  document.getElementById("desc").textContent = recipe.description || "—";
+  document.getElementById("prepTime").textContent = (recipe.prep_time ?? "—") + " min";
+  document.getElementById("cookTime").textContent = (recipe.cook_time ?? "—") + " min";
+  document.getElementById("totalTime").textContent = (recipe.total_time ?? "—") + " min";
+
+
+  const tb = document.querySelector("#nutriTable tbody");
+  tb.innerHTML = "";
+  const nutrients = recipe.nutrients || {};
+  const keys = ["calories","carbohydrateContent","cholesterolContent","fiberContent","proteinContent","saturatedFatContent","sodiumContent","sugarContent","fatContent"];
+  keys.forEach(k=>{
+    if (nutrients[k] !== undefined && nutrients[k] !== null){
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td class="muted">${k}</td><td>${escapeHtml(String(nutrients[k]))}</td>`;
+      tb.appendChild(tr);
+    }
+  });
+  d.classList.add("open");
+}
+
+document.getElementById("closeDrawer").addEventListener("click", ()=> {
+  document.getElementById("drawer").classList.remove("open");
+});
+document.getElementById("toggleTimes").addEventListener("click", ()=>{
+  const el = document.getElementById("times");
+  el.style.display = (el.style.display === "none" ? "block" : "none");
+});
+
+document.getElementById("nextBtn").addEventListener("click", ()=> { page++; loadRecipes(); });
+document.getElementById("prevBtn").addEventListener("click", ()=> { if(page>1) page--; loadRecipes(); });
+document.getElementById("perPage").addEventListener("change", ()=> { page = 1; loadRecipes(); });
+document.getElementById("btnSearch").addEventListener("click", ()=> { page=1; loadRecipes(); });
+document.getElementById("applyFilters").addEventListener("click", ()=> { page=1; loadRecipes(); });
+document.getElementById("btnReset").addEventListener("click", ()=>{
+  document.getElementById("quickTitle").value = "";
+  document.getElementById("fCuisine").value = "";
+  document.getElementById("fRating").value = "";
+  document.getElementById("fCalories").value = "";
+  document.getElementById("fTotalTime").value = "";
+  page = 1; loadRecipes();
+});
+document.getElementById("quickTitle").addEventListener("keypress", (e)=> { if(e.key==='Enter'){ page=1; loadRecipes(); } });
+
+
+function escapeHtml(str){ return String(str).replace(/[&<>"']/g, (m)=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+loadRecipes();
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+venv/
+env/
+*.venv
+
+# Virtual envs and IDE
+.vscode/
+.idea/
+
+# Env files and DB
+.env
+recipes.db
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs and OS
+*.log
+Thumbs.db
+.DS_Store
+
+US_recipes_null.Pdf.json
